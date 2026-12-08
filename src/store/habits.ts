@@ -16,7 +16,7 @@ export type Challenge = { length: number; startKey: string };
 export type Goal = { period: 'day' | 'week' | 'month'; target: number };
 
 /** Daily tracking follows from the goal: only a per-day goal above 1 needs several check-ins a day */
-function trackingFor(goal: Goal): Pick<Habit, 'kind' | 'target'> {
+export function trackingFor(goal: Goal): Pick<Habit, 'kind' | 'target'> {
   return goal.period === 'day' && goal.target > 1
     ? { kind: 'count', target: goal.target }
     : { kind: 'check', target: 1 };
@@ -122,6 +122,11 @@ export function updateHabit(id: string, { challengeLength, ...input }: HabitInpu
   const result = settle({ ...habit, ...input, ...trackingFor(input.goal), challenge });
   update(id, () => result.habit);
   return result.won;
+}
+
+/** Replaces every habit at once. Only for sync, which applies changes downloaded from the server */
+export function replaceHabits(habits: Habit[]) {
+  store.set(habits);
 }
 
 export function deleteHabit(id: string) {

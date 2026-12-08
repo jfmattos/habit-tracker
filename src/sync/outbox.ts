@@ -68,12 +68,27 @@ export function clearSent(sent: Outbox) {
  * previous one finds everything that changed, without touching the code that makes changes.
  */
 let previous = getHabits();
+let applyingRemote = false;
+
+/**
+ * Runs `change` without recording it. For changes downloaded from the server: recording them
+ * would upload them straight back, and every device would echo every change forever.
+ */
+export function withoutTracking(change: () => void) {
+  applyingRemote = true;
+  try {
+    change();
+  } finally {
+    applyingRemote = false;
+  }
+}
 
 subscribeHabits(() => {
   const next = getHabits();
   const before = new Map(previous.map((habit) => [habit.id, habit]));
   const after = new Map(next.map((habit) => [habit.id, habit]));
   previous = next;
+  if (applyingRemote) return;
 
   const outbox = store.get();
   let seq = outbox.seq;
