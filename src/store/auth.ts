@@ -16,6 +16,7 @@ export type AuthState = {
 const store = createStore<AuthState>({ status: 'loading', email: null, recovering: false });
 
 export const getAuth = store.get;
+export const subscribeAuth = store.subscribe;
 
 export function useAuth() {
   return store.useValue();

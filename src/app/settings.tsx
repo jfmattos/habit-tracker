@@ -20,6 +20,8 @@ import { feedback } from '@/lib/feedback';
 import { remindersSupported, requestReminderPermission, sendTestReminder } from '@/lib/reminders';
 import { useAuth } from '@/store/auth';
 import { updateSettings, useSettings } from '@/store/settings';
+import { usePendingCount } from '@/sync/outbox';
+import { useSyncStatus } from '@/sync/sync';
 
 const MORNING_HOURS = [7, 8, 9, 10];
 const EVENING_HOURS = [18, 19, 20, 21];
@@ -180,6 +182,7 @@ function AccountSection() {
         </ThemedText>
         <ThemedText type="smallBold">{email}</ThemedText>
       </View>
+      <SyncLine />
 
       {editing ? (
         <View style={styles.passwordForm}>
@@ -232,6 +235,34 @@ function AccountSection() {
         </ThemedText>
       </Pressable>
     </Section>
+  );
+}
+
+/** One line on whether this device's changes have reached the server */
+function SyncLine() {
+  const pending = usePendingCount();
+  const { syncing, error, lastSyncedAt } = useSyncStatus();
+
+  let text: string;
+  if (syncing) {
+    text = 'Syncing…';
+  } else if (pending > 0) {
+    const waiting = `${pending} ${pending === 1 ? 'change' : 'changes'} waiting to sync`;
+    text = error ? `${waiting} (${error === 'Offline' ? 'offline' : 'will retry'})` : waiting;
+  } else if (lastSyncedAt) {
+    const time = new Date(lastSyncedAt).toLocaleTimeString(undefined, {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+    text = `All changes saved · ${time}`;
+  } else {
+    text = 'All changes saved';
+  }
+
+  return (
+    <ThemedText type="small" themeColor="textSecondary">
+      {text}
+    </ThemedText>
   );
 }
 

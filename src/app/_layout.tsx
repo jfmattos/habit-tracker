@@ -11,6 +11,7 @@ import { syncReminders } from '@/lib/reminders';
 import { useAuth, useSignedIn } from '@/store/auth';
 import { subscribeHabits } from '@/store/habits';
 import { subscribeSettings } from '@/store/settings';
+import { startSync } from '@/sync/sync';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -27,7 +28,10 @@ export default function RootLayout() {
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'active') syncReminders();
     });
+    // Uploads changes in the background; screens keep reading and writing the local stores
+    const stopSync = startSync();
     return () => {
+      stopSync();
       unsubscribeHabits();
       unsubscribeSettings();
       appState.remove();
