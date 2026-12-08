@@ -1,13 +1,24 @@
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { type ReactNode, useState } from 'react';
+import {
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { changePassword, MIN_PASSWORD_LENGTH, signOut } from '@/lib/account';
 import { feedback } from '@/lib/feedback';
 import { remindersSupported, requestReminderPermission, sendTestReminder } from '@/lib/reminders';
+import { useAuth } from '@/store/auth';
 import { updateSettings, useSettings } from '@/store/settings';
 
 const MORNING_HOURS = [7, 8, 9, 10];
@@ -51,6 +62,8 @@ export default function SettingsScreen() {
       style={{ backgroundColor: theme.background }}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.content}>
+      <AccountSection />
+
       <Section title="Reminders">
         {remindersSupported ? (
           <>
@@ -113,6 +126,112 @@ export default function SettingsScreen() {
         </ThemedText>
       </Section>
     </ScrollView>
+  );
+}
+
+function confirmSignOut() {
+  const message = 'You can sign back in at any time with your email and password.';
+  if (Platform.OS === 'web') {
+    if (window.confirm(`Sign out? ${message}`)) signOut();
+    return;
+  }
+  Alert.alert('Sign out?', message, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Sign out', style: 'destructive', onPress: () => signOut() },
+  ]);
+}
+
+function AccountSection() {
+  const theme = useTheme();
+  const { email } = useAuth();
+  const [editing, setEditing] = useState(false);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function closeForm() {
+    setEditing(false);
+    setPassword('');
+    setError(null);
+  }
+
+  async function savePassword() {
+    if (!password || busy) return;
+    setBusy(true);
+    const failed = await changePassword(password);
+    setBusy(false);
+    if (failed) {
+      setError(failed);
+      return;
+    }
+    closeForm();
+    if (Platform.OS === 'web') {
+      window.alert('Password changed.');
+    } else {
+      Alert.alert('Password changed');
+    }
+  }
+
+  return (
+    <Section title="Account">
+      <View style={styles.rowText}>
+        <ThemedText type="small" themeColor="textSecondary">
+          Signed in as
+        </ThemedText>
+        <ThemedText type="smallBold">{email}</ThemedText>
+      </View>
+
+      {editing ? (
+        <View style={styles.passwordForm}>
+          <TextInput
+            value={password}
+            onChangeText={setPassword}
+            placeholder="New password"
+            placeholderTextColor={theme.textSecondary}
+            secureTextEntry
+            autoCapitalize="none"
+            autoComplete="new-password"
+            textContentType="newPassword"
+            autoFocus
+            editable={!busy}
+            returnKeyType="done"
+            onSubmitEditing={savePassword}
+            style={[styles.input, { backgroundColor: theme.backgroundSelected, color: theme.text }]}
+          />
+          <ThemedText type="small" style={error ? styles.error : { color: theme.textSecondary }}>
+            {error ?? `At least ${MIN_PASSWORD_LENGTH} characters.`}
+          </ThemedText>
+          <View style={styles.formActions}>
+            <Pressable onPress={closeForm} hitSlop={8} style={({ pressed }) => pressed && styles.pressed}>
+              <ThemedText type="smallBold" themeColor="textSecondary">
+                Cancel
+              </ThemedText>
+            </Pressable>
+            <Pressable
+              onPress={savePassword}
+              disabled={!password || busy}
+              hitSlop={8}
+              style={({ pressed }) => [(!password || busy) && styles.disabled, pressed && styles.pressed]}>
+              <ThemedText type="smallBold" style={styles.link}>
+                {busy ? 'Saving…' : 'Save password'}
+              </ThemedText>
+            </Pressable>
+          </View>
+        </View>
+      ) : (
+        <Pressable onPress={() => setEditing(true)} style={({ pressed }) => pressed && styles.pressed}>
+          <ThemedText type="smallBold" style={styles.link}>
+            Change password
+          </ThemedText>
+        </Pressable>
+      )}
+
+      <Pressable onPress={confirmSignOut} style={({ pressed }) => pressed && styles.pressed}>
+        <ThemedText type="smallBold" style={styles.error}>
+          Sign out
+        </ThemedText>
+      </Pressable>
+    </Section>
   );
 }
 
@@ -228,6 +347,26 @@ const styles = StyleSheet.create({
   },
   link: {
     color: '#3E63DD',
+  },
+  error: {
+    color: '#E5484D',
+  },
+  passwordForm: {
+    gap: Spacing.two,
+  },
+  input: {
+    fontSize: 17,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two + Spacing.one,
+    borderRadius: Spacing.three,
+  },
+  formActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: Spacing.four,
+  },
+  disabled: {
+    opacity: 0.4,
   },
   pressed: {
     opacity: 0.7,

@@ -8,6 +8,7 @@ import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { CelebrationOverlay } from '@/components/celebration-overlay';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { syncReminders } from '@/lib/reminders';
+import { useAuth, useSignedIn } from '@/store/auth';
 import { subscribeHabits } from '@/store/habits';
 import { subscribeSettings } from '@/store/settings';
 
@@ -15,6 +16,8 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+  const { status } = useAuth();
+  const signedIn = useSignedIn();
 
   useEffect(() => {
     // Reminder texts depend on what's done today, so rebuild them whenever anything changes
@@ -36,19 +39,29 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
         <AnimatedSplashOverlay />
-        <Stack>
-          <Stack.Screen name="index" options={{ headerShown: false }} />
-          <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
-          <Stack.Screen name="habit/[id]" options={{ headerBackTitle: 'Today' }} />
-          <Stack.Screen name="progress" options={{ title: 'Progress', headerBackTitle: 'Today' }} />
-          <Stack.Screen name="settings" options={{ title: 'Settings', headerBackTitle: 'Today' }} />
-          <Stack.Screen
-            name="habit-form"
-            // A standard modal, not a formSheet: the form scrolls, and scrolling content
-            // inside a full-height formSheet didn't work on iOS
-            options={{ presentation: 'modal', headerShown: false }}
-          />
-        </Stack>
+        {/* Wait for the saved session before choosing, so a signed-in user never sees sign-in flash */}
+        {status !== 'loading' && (
+          <Stack>
+            {/* Login is required: every screen but sign-in needs a session, and flipping a guard
+                sends the user to the other group, clearing the history behind them */}
+            <Stack.Protected guard={signedIn}>
+              <Stack.Screen name="index" options={{ headerShown: false }} />
+              <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
+              <Stack.Screen name="habit/[id]" options={{ headerBackTitle: 'Today' }} />
+              <Stack.Screen name="progress" options={{ title: 'Progress', headerBackTitle: 'Today' }} />
+              <Stack.Screen name="settings" options={{ title: 'Settings', headerBackTitle: 'Today' }} />
+              <Stack.Screen
+                name="habit-form"
+                // A standard modal, not a formSheet: the form scrolls, and scrolling content
+                // inside a full-height formSheet didn't work on iOS
+                options={{ presentation: 'modal', headerShown: false }}
+              />
+            </Stack.Protected>
+            <Stack.Protected guard={!signedIn}>
+              <Stack.Screen name="sign-in" options={{ headerShown: false, animation: 'fade' }} />
+            </Stack.Protected>
+          </Stack>
+        )}
         <CelebrationOverlay />
       </ThemeProvider>
     </GestureHandlerRootView>
